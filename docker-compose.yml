@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: course-app-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: course_user
+      POSTGRES_PASSWORD: course_password
+      POSTGRES_DB: course_app
+    ports:
+      - '5432:5432'
+    volumes:
+      - course_app_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U course_user -d course_app']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  course_app_pgdata:

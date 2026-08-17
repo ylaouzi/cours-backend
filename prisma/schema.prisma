@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- ENUMS ----------
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuizType {
+  MODULE
+  FINAL
+}
+
+enum ContentType {
+  TEXT
+  VIDEO
+  FILE
+}
+
+enum EnrollmentStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+// ---------- CORE ----------
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+
+  // Admin side
+  coursesCreated Course[] @relation("CourseAuthor")
+
+  // Student side
+  enrollments     Enrollment[]
+  lessonProgress  LessonProgress[]
+  quizAttempts    QuizAttempt[]
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  title       String
+  description String
+  difficulty  Difficulty
+  status      CourseStatus @default(DRAFT)
+  coverUrl    String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  adminId String
+  admin   User   @relation("CourseAuthor", fields: [adminId], references: [id])
+
+  modules     Module[]
+  finalQuiz   Quiz?
+  enrollments Enrollment[]
+}
+
+model Module {
+  id       String @id @default(uuid())
+  title    String
+  position Int
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  lessons Lesson[]
+  quiz    Quiz?
+
+  @@unique([courseId, position])
+}
+
+model Lesson {
+  id          String      @id @default(uuid())
+  title       String
+  position    Int
+  contentType ContentType
+  content     String // text body, video URL, or file URL depending on contentType
+
+  moduleId String
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  progress LessonProgress[]
+
+  @@unique([moduleId, position])
+}
+
+// ---------- QUIZZES ----------
+
+model Quiz {
+  id        String   @id @default(uuid())
+  type      QuizType
+  passScore Int      @default(70) // percentage required to pass
+
+  // exactly one of moduleId / courseId is set, matching `type`
+  moduleId String? @unique
+  module   Module? @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  courseId String? @unique
+  course   Course? @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model Question {
+  id   String @id @default(uuid())
+  text String
+
+  quizId String
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  choices Choice[]
+}
+
+model Choice {
+  id        String  @id @default(uuid())
+  text      String
+  isCorrect Boolean @default(false)
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+// ---------- PROGRESS TRACKING ----------
+
+model Enrollment {
+  id          String           @id @default(uuid())
+  status      EnrollmentStatus @default(IN_PROGRESS)
+  progressPct Float            @default(0) // recompute on lesson/quiz progress changes
+  enrolledAt  DateTime         @default(now())
+  completedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id          String    @id @default(uuid())
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  lessonId String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model QuizAttempt {
+  id            String   @id @default(uuid())
+  score         Int
+  passed        Boolean
+  attemptNumber Int      @default(1)
+  takenAt       DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  quizId String
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([userId, quizId])
+}
