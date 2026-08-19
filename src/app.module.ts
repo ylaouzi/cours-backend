@@ -8,6 +8,9 @@ import { UploadsModule } from './uploads/uploads.module';
 import { HealthModule } from './health/health.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CoursesModule } from './courses/courses.module';
+import { EnrollmentsModule } from './enrollments/enrollments.module';
+import { LessonsModule } from './lessons/lessons.module';
+import { QuizzesModule } from './quizzes/quizzes.module';
 import { AdminCoursesModule } from './admin/courses/admin-courses.module';
 import { AdminCurriculumModule } from './admin/curriculum/admin-curriculum.module';
 import { AdminQuizzesModule } from './admin/quizzes/admin-quizzes.module';
@@ -29,6 +32,9 @@ import { UPLOAD_DIR } from './uploads/multer.config';
     HealthModule,
     CategoriesModule,
     CoursesModule,
+    EnrollmentsModule,
+    LessonsModule,
+    QuizzesModule,
     AdminCoursesModule,
     AdminCurriculumModule,
     AdminQuizzesModule,
