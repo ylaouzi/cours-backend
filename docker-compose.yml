@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: course_password
       POSTGRES_DB: course_app
     ports:
-      - '5432:5432'
+      - '5435:5432'
     volumes:
       - course_app_pgdata:/var/lib/postgresql/data
     healthcheck:
