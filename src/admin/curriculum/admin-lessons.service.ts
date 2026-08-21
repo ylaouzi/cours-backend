@@ -9,6 +9,7 @@ import {
   assertSameMembers,
   repositionSequentially,
 } from '../../common/utils/positions';
+import { sanitizeLessonHtml } from '../../common/utils/sanitize-lesson-html';
 import { ProgressService } from '../../progress/progress.service';
 import { CreateLessonDto, UpdateLessonDto } from './dto/lesson.dto';
 
@@ -44,7 +45,7 @@ export class AdminLessonsService {
         moduleId,
         title: dto.title,
         contentType: dto.contentType,
-        content: dto.content,
+        content: this.prepareContent(dto.contentType, dto.content),
         durationMin: dto.durationMin,
         position: (last?.position ?? 0) + 1,
       },
@@ -79,7 +80,10 @@ export class AdminLessonsService {
       data: {
         title: dto.title,
         contentType: dto.contentType,
-        content: dto.content,
+        content:
+          dto.content === undefined
+            ? undefined
+            : this.prepareContent(contentType, dto.content),
         durationMin: dto.durationMin,
       },
       select: lessonSelect,
@@ -156,6 +160,17 @@ export class AdminLessonsService {
       orderBy: { position: 'asc' },
       select: lessonSelect,
     });
+  }
+
+  /**
+   * TEXT bodies are rich text from the editor and are sanitised here, at the
+   * only door into the database. VIDEO/FILE contents are URLs and are already
+   * shape-checked by assertContentMatchesType.
+   */
+  private prepareContent(contentType: ContentType, content: string): string {
+    return contentType === ContentType.TEXT
+      ? sanitizeLessonHtml(content)
+      : content;
   }
 
   /**

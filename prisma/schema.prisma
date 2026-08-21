@@ -14,6 +14,12 @@ enum Role {
   STUDENT
 }
 
+/// How an account signs in. Absent means email + password.
+enum AuthProvider {
+  GOOGLE
+  FACEBOOK
+}
+
 enum Difficulty {
   BEGINNER
   INTERMEDIATE
@@ -45,10 +51,18 @@ enum EnrollmentStatus {
 // ---------- CORE ----------
 
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
+  id    String @id @default(uuid())
+  name  String
+  email String @unique
+
+  /// Null for accounts created through Google/Facebook: there is no password
+  /// to store, and a placeholder hash would be a login vector.
+  password String?
+
+  /// Set together, or both null for an email + password account.
+  provider   AuthProvider?
+  providerId String?
+
   role      Role     @default(STUDENT)
   avatarUrl String?
   bio       String?
@@ -61,6 +75,9 @@ model User {
   enrollments     Enrollment[]
   lessonProgress  LessonProgress[]
   quizAttempts    QuizAttempt[]
+
+  /// One account per identity at a given provider.
+  @@unique([provider, providerId])
 }
 
 model Course {

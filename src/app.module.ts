@@ -14,6 +14,7 @@ import { QuizzesModule } from './quizzes/quizzes.module';
 import { AdminCoursesModule } from './admin/courses/admin-courses.module';
 import { AdminCurriculumModule } from './admin/curriculum/admin-curriculum.module';
 import { AdminQuizzesModule } from './admin/quizzes/admin-quizzes.module';
+import { AdminSupportModule } from './admin/admin-support.module';
 import { UPLOAD_DIR } from './uploads/multer.config';
 
 @Module({
@@ -38,6 +39,7 @@ import { UPLOAD_DIR } from './uploads/multer.config';
     AdminCoursesModule,
     AdminCurriculumModule,
     AdminQuizzesModule,
+    AdminSupportModule,
   ],
 })
 export class AppModule {}

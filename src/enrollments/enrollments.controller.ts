@@ -54,6 +54,17 @@ export class EnrollmentsController {
     return this.enrollments.listMine(user.id, query);
   }
 
+  @Get('me/enrollments/:courseId/certificate')
+  @ApiOperation({
+    summary: 'Certificate for a completed course. 404 until it is finished.',
+  })
+  certificate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+  ) {
+    return this.enrollments.certificate(user.id, courseId);
+  }
+
   @Get('me/enrollments/:courseId')
   @ApiOperation({
     summary:

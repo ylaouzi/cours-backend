@@ -5,7 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CourseStatus, Prisma } from '@prisma/client';
+import { CourseStatus, EnrollmentStatus, Prisma, Role } from '@prisma/client';
+import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginated } from '../common/dto/paginated-result';
 import { ProgressService } from '../progress/progress.service';
@@ -32,6 +33,30 @@ export class EnrollmentsService {
   ) {}
 
   async enroll(userId: string, courseId: string) {
+    /**
+     * Admins do not enrol.
+     *
+     * Not a matter of taste: every platform metric on the admin dashboard —
+     * total enrolments, completion rate, "most enrolled courses" — counts rows
+     * in this table without filtering by role. An admin taking a course to
+     * check it silently moves the numbers they then use to make decisions.
+     * (Measured: one admin enrolment moved a course's ranking from 2 to 3.)
+     *
+     * They lose nothing by it. Reviewing a course as a learner sees it is
+     * already covered by the editor's Preview and by "View live", neither of
+     * which writes an enrolment.
+     */
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+
+    if (user?.role === Role.ADMIN) {
+      throw new ForbiddenException(
+        'Admin accounts do not enrol in courses. Use Preview to see a course as a learner does.',
+      );
+    }
+
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       select: { id: true, status: true, title: true },
@@ -172,6 +197,72 @@ export class EnrollmentsService {
         lessons: m.lessons.map((l) => ({ ...l, ...lessonMeta.get(l.id) })),
       })),
       finalQuiz: snapshot.finalQuiz,
+    };
+  }
+
+  /**
+   * Derived, not stored (plan §1.3). A certificate is just a view of a
+   * completed enrollment, so there is no row to keep in sync — and no way for
+   * one to exist for a course the learner has not actually finished.
+   */
+  async certificate(userId: string, courseId: string) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+      select: {
+        id: true,
+        status: true,
+        progressPct: true,
+        completedAt: true,
+        user: { select: { id: true, name: true } },
+        course: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            difficulty: true,
+            admin: { select: { name: true } },
+          },
+        },
+      },
+    });
+
+    if (!enrollment) {
+      throw new ForbiddenException('You are not enrolled in this course');
+    }
+
+    if (enrollment.status !== EnrollmentStatus.COMPLETED) {
+      throw new NotFoundException(
+        `This course is ${enrollment.progressPct}% complete. Finish it to earn a certificate.`,
+      );
+    }
+
+    const finalQuiz = await this.prisma.quiz.findFirst({
+      where: { courseId },
+      select: { id: true },
+    });
+
+    const bestFinalScore = finalQuiz
+      ? await this.prisma.quizAttempt.aggregate({
+          where: { userId, quizId: finalQuiz.id, passed: true },
+          _max: { score: true },
+        })
+      : null;
+
+    return {
+      learnerName: enrollment.user.name,
+      courseTitle: enrollment.course.title,
+      courseSlug: enrollment.course.slug,
+      difficulty: enrollment.course.difficulty,
+      instructorName: enrollment.course.admin.name,
+      completedAt: enrollment.completedAt,
+      finalScore: bestFinalScore?._max.score ?? null,
+      // Stable and derived from the enrollment id, so the same completion
+      // always shows the same code without storing one.
+      verificationCode: createHash('sha256')
+        .update(enrollment.id)
+        .digest('hex')
+        .slice(0, 12)
+        .toUpperCase(),
     };
   }
 

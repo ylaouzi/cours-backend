@@ -6,6 +6,26 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { OAuthController } from './oauth/oauth.controller';
+import { OAuthService } from './oauth/oauth.service';
+import { AuthCodeStore } from './oauth/auth-code.store';
+import { GoogleStrategy } from './oauth/google.strategy';
+import { FacebookStrategy } from './oauth/facebook.strategy';
+import { facebookConfig, googleConfig } from './oauth/oauth.config';
+
+/**
+ * Register a social strategy only when its credentials are present.
+ *
+ * Passport strategies validate their options in the constructor, so an
+ * unconfigured one would throw at boot ("OAuth2Strategy requires a clientID")
+ * and take the whole API down. Registering conditionally means a server with
+ * no OAuth credentials runs exactly as it did before, and `GET
+ * /auth/providers` reports the buttons as unavailable.
+ */
+const socialStrategies = [
+  ...(googleConfig() ? [GoogleStrategy] : []),
+  ...(facebookConfig() ? [FacebookStrategy] : []),
+];
 
 @Module({
   imports: [
@@ -24,8 +44,14 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  controllers: [AuthController, OAuthController],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    OAuthService,
+    AuthCodeStore,
+    ...socialStrategies,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}
